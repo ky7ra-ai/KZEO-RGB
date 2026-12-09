@@ -124,6 +124,7 @@ class MainActivity : Activity() {
 
     private var guard = false
     private var tourActive = false
+    private var screen = 0
     private var tourPage = 0
 
     private class NavItem(val icon: ImageView, val label: TextView, val labelW: Int)
@@ -186,6 +187,13 @@ class MainActivity : Activity() {
     override fun onPause() {
         ui.removeCallbacks(poll)
         super.onPause()
+    }
+
+    override fun onBackPressed() {
+        if (screen == 1) {
+            screen = 0
+            render()
+        } else super.onBackPressed()
     }
 
     override fun onDestroy() {
@@ -423,6 +431,7 @@ class MainActivity : Activity() {
 
         if (Prefs.name(this).isBlank()) buildOnboarding()
         else if (tourActive || !Prefs.tourDone(this)) buildTour()
+        else if (screen == 1) buildNotifScreen()
         else buildShell()
     }
 
@@ -664,6 +673,264 @@ class MainActivity : Activity() {
             if (navAnim === anim) anim.start()
             contentRoot.animate().alpha(1f).translationY(0f).setDuration(220)
                 .setInterpolator(DecelerateInterpolator()).start()
+        }
+    }
+
+
+    // ---------------------------------------------------------------- Notification light
+
+    private val popularApps = listOf(
+        "com.whatsapp", "com.whatsapp.w4b", "com.facebook.katana", "com.facebook.orca",
+        "com.instagram.android", "org.telegram.messenger", "com.google.android.gm",
+        "com.spotify.music", "com.google.android.apps.youtube.music", "com.zhiliaoapp.musically",
+        "com.google.android.apps.messaging", "com.android.mms"
+    )
+
+    private fun listenerEnabled(): Boolean {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
+        return flat.contains(packageName)
+    }
+
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Throwable) {
+        pkg
+    }
+
+    private fun kindName(k: Int): String = when (k) {
+        1 -> t("2 colors", "2 warna")
+        2 -> t("Breathe", "Napas")
+        3 -> t("Rainbow", "Pelangi")
+        else -> t("1 color", "1 warna")
+    }
+
+    private fun buildNotifScreen() {
+        val scroll = ScrollView(this)
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.background = background()
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(dp(20), dp(16), dp(20), dp(24))
+        scroll.addView(root, ViewGroup.LayoutParams(-1, -2))
+        scroll.setOnApplyWindowInsetsListener { _, ins ->
+            root.setPadding(dp(20), ins.systemWindowInsetTop + dp(16), dp(20), ins.systemWindowInsetBottom + dp(24))
+            ins
+        }
+
+        val top = LinearLayout(this)
+        top.orientation = LinearLayout.HORIZONTAL
+        top.gravity = Gravity.CENTER_VERTICAL
+        val back = ImageView(this)
+        back.setImageResource(R.drawable.ic_chevron)
+        back.setColorFilter(ink)
+        back.rotation = 180f
+        back.setPadding(dp(8), dp(8), dp(8), dp(8))
+        back.setOnClickListener { onBackPressed() }
+        top.addView(back, LinearLayout.LayoutParams(dp(40), dp(40)))
+        top.addView(tv(t("Notification light", "Lampu notifikasi"), 24f, ink, true), lp(-2, -2).also { it.marginStart = dp(8) })
+        root.addView(top)
+        root.addView(
+            tv(
+                t("Pick an app and how the ring should light up when it sends a notification.",
+                    "Pilih aplikasi dan cara ring menyala saat ada notifikasi darinya."),
+                14f, mute
+            ), lp(-2, -2, top = 10)
+        )
+
+        if (!listenerEnabled()) {
+            section(root, t("Permission", "Izin"))
+            val card = LinearLayout(this)
+            card.orientation = LinearLayout.VERTICAL
+            card.background = glass(22)
+            card.setPadding(dp(16), dp(14), dp(16), dp(14))
+            card.addView(
+                tv(
+                    t("VALight needs notification access to see incoming notifications. If the switch is greyed out, open App info for VALight, tap the three dots and choose Allow restricted settings.",
+                        "VALight butuh akses notifikasi untuk melihat notifikasi masuk. Kalau saklarnya abu-abu, buka Info aplikasi VALight, ketuk titik tiga lalu pilih Izinkan pengaturan terbatas."),
+                    13f, ink
+                )
+            )
+            val b = Button(this)
+            b.text = t("Open notification access", "Buka akses notifikasi")
+            b.isAllCaps = false
+            b.setTextColor(Color.WHITE)
+            b.background = pill(accent, 22)
+            b.setOnClickListener {
+                try {
+                    startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                } catch (e: Throwable) {
+                    toast(t("Could not open settings", "Tidak bisa membuka pengaturan"))
+                }
+            }
+            card.addView(b, lp(-1, dp(48), top = 12))
+            val b2 = Button(this)
+            b2.text = t("Open App info", "Buka Info aplikasi")
+            b2.isAllCaps = false
+            b2.setTextColor(ink)
+            b2.background = pill(blueBg, 22)
+            b2.setOnClickListener {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                )
+            }
+            card.addView(b2, lp(-1, dp(48), top = 8))
+            root.addView(card)
+        }
+
+        section(root, t("Settings", "Pengaturan"))
+        val sw = newSwitch()
+        sw.isChecked = Prefs.notifEnabled(this)
+        sw.setOnCheckedChangeListener { _, v -> Prefs.setNotifEnabled(this, v) }
+        root.addView(
+            controlRow(R.drawable.ic_bolt, t("Notification light", "Lampu notifikasi"),
+                tv(t("Turn all app rules on or off", "Aktifkan atau matikan semua aturan"), 12f, mute), sw)
+        )
+        val secs = listOf(3, 5, 10, 30)
+        val durCard = LinearLayout(this)
+        durCard.orientation = LinearLayout.VERTICAL
+        durCard.background = glass(22)
+        durCard.setPadding(dp(16), dp(14), dp(16), dp(14))
+        durCard.addView(tv(t("Play for", "Menyala selama"), 13f, mute, true), lp(-2, -2, bottom = 8))
+        durCard.addView(
+            segmented(secs.map { "$it s" }, secs.indexOf(Prefs.notifSeconds(this)).coerceAtLeast(0)) { i ->
+                Prefs.setNotifSeconds(this, secs[i])
+                buildNotifScreen()
+            }
+        )
+        root.addView(durCard, lp(-1, -2, top = 8))
+
+        section(root, t("Apps", "Aplikasi"))
+        val rules = NotifRules.all(this)
+        if (rules.isEmpty()) {
+            root.addView(
+                tv(t("No apps yet. Tap Add app below.", "Belum ada aplikasi. Ketuk Tambah aplikasi di bawah."), 13f, mute)
+            )
+        }
+        for (r in rules) {
+            val icon = ImageView(this)
+            try {
+                icon.setImageDrawable(packageManager.getApplicationIcon(r.pkg))
+            } catch (e: Throwable) {
+                icon.setImageResource(R.drawable.ic_bolt)
+            }
+            val sub = tv(kindName(r.kind) + if (r.enabled) "" else " · " + t("off", "mati"), 12f, mute)
+            val row = controlRow(R.drawable.ic_bolt, appLabel(r.pkg), sub, chevron())
+            // swap the round icon for the real app icon
+            row.removeViewAt(0)
+            row.addView(icon, 0, LinearLayout.LayoutParams(dp(40), dp(40)))
+            row.setOnClickListener { editRule(r, false) }
+            root.addView(row, lp(-1, -2, top = 8))
+        }
+
+        val add = Button(this)
+        add.text = t("Add app", "Tambah aplikasi")
+        add.isAllCaps = false
+        add.textSize = 16f
+        add.setTextColor(Color.WHITE)
+        add.background = pill(accent, 22)
+        add.setOnClickListener { pickApp() }
+        root.addView(add, lp(-1, dp(54), top = 16))
+
+        setContentView(scroll)
+    }
+
+    private fun pickApp() {
+        val pm = packageManager
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(main, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .distinctBy { it.first }
+            .filter { it.first != packageName }
+            .sortedWith(compareBy({ if (popularApps.contains(it.first)) 0 else 1 }, { it.second.lowercase() }))
+        val style = if (dark) android.R.style.Theme_Material_Dialog_Alert
+        else android.R.style.Theme_Material_Light_Dialog_Alert
+        AlertDialog.Builder(this, style)
+            .setTitle(t("Choose an app", "Pilih aplikasi"))
+            .setItems(apps.map { it.second }.toTypedArray()) { _, i ->
+                val existing = NotifRules.find(this, apps[i].first)
+                editRule(existing ?: NotifRule(apps[i].first, 0, Color.parseColor("#E53935"), Color.parseColor("#7B2FF7")), existing == null)
+            }
+            .setNegativeButton(t("Cancel", "Batal"), null)
+            .show()
+    }
+
+    private fun editRule(rule: NotifRule, isNew: Boolean) {
+        val r = NotifRule(rule.pkg, rule.kind, rule.c1, rule.c2, rule.enabled)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+
+        fun dots(current: Int, pick: (Int) -> Unit): LinearLayout {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            for (h in listOf("#E53935", "#FF7A00", "#FFD600", "#00E676", "#00E5FF", "#2979FF", "#7B2FF7", "#FFFFFF")) {
+                val col = Color.parseColor(h)
+                val wrap = FrameLayout(this)
+                val dot = View(this)
+                val d = circle(col)
+                d.setStroke(dp(if (col == current) 3 else 1), if (col == current) accent else dotBorder)
+                dot.background = d
+                wrap.addView(dot, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+                wrap.setOnClickListener { pick(col) }
+                row.addView(wrap, LinearLayout.LayoutParams(0, dp(38), 1f))
+            }
+            return row
+        }
+
+        fun fill() {
+            box.removeAllViews()
+            val title = tv(appLabel(r.pkg), 16f, ink, true)
+            box.addView(title)
+            box.addView(
+                segmented(listOf(kindName(0), kindName(1), kindName(2), kindName(3)), r.kind) { i ->
+                    r.kind = i
+                    fill()
+                }, lp(-1, -2, top = 12)
+            )
+            if (r.kind != 3) {
+                box.addView(
+                    tv(if (r.kind == 1) t("Color 1", "Warna 1") else t("Color", "Warna"), 12f, mute, true),
+                    lp(-2, -2, top = 12)
+                )
+                box.addView(dots(r.c1) { r.c1 = it; fill() })
+            }
+            if (r.kind == 1) {
+                box.addView(tv(t("Color 2", "Warna 2"), 12f, mute, true), lp(-2, -2, top = 8))
+                box.addView(dots(r.c2) { r.c2 = it; fill() })
+            }
+            val sw = newSwitch()
+            sw.isChecked = r.enabled
+            sw.setOnCheckedChangeListener { _, v -> r.enabled = v }
+            box.addView(
+                controlRow(R.drawable.ic_power, t("Enabled", "Aktif"), tv("", 12f, mute), sw),
+                lp(-1, -2, top = 14)
+            )
+        }
+        fill()
+
+        val style = if (dark) android.R.style.Theme_Material_Dialog_Alert
+        else android.R.style.Theme_Material_Light_Dialog_Alert
+        val b = AlertDialog.Builder(this, style)
+            .setView(ScrollView(this).also { it.addView(box) })
+            .setPositiveButton(t("Save", "Simpan")) { _, _ ->
+                NotifRules.put(this, r)
+                buildNotifScreen()
+            }
+            .setNeutralButton(t("Test", "Tes"), null)
+            .setNegativeButton(if (isNew) t("Cancel", "Batal") else t("Delete", "Hapus")) { _, _ ->
+                if (!isNew) {
+                    NotifRules.remove(this, r.pkg)
+                    buildNotifScreen()
+                }
+            }
+            .create()
+        b.show()
+        b.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            if (!LightsBinder.hasPermission()) {
+                toast(t("Grant Shizuku permission first", "Beri izin Shizuku dulu"))
+            } else {
+                NotifPlayer.play(this, r, 4)
+            }
         }
     }
 
@@ -1153,6 +1420,17 @@ class MainActivity : Activity() {
                 themeControl
             )
         )
+
+        section(root, t("Notifications", "Notifikasi"))
+        val nRow = controlRow(
+            R.drawable.ic_bolt, t("Notification light", "Lampu notifikasi"),
+            tv(t("Light the ring per app", "Nyalakan ring per aplikasi"), 12f, mute), chevron()
+        )
+        nRow.setOnClickListener {
+            screen = 1
+            render()
+        }
+        root.addView(nRow)
 
         section(root, t("Help", "Bantuan"))
         val guideRow = controlRow(

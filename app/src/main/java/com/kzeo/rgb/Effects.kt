@@ -37,5 +37,28 @@ object Effects {
         }
     }
 
+    /** kind: 0 = one color, 1 = two colors, 2 = breathe, 3 = rainbow. */
+    fun render(kind: Int, c1: Int, c2: Int, periodMs: Long, nowMs: Long): Int {
+        val phase = (nowMs % periodMs).toFloat() / periodMs
+        val wave = ((1.0 - Math.cos(2.0 * Math.PI * phase)) / 2.0).toFloat()
+        return when (kind) {
+            1 -> Color.rgb(
+                lerp(Color.red(c1), Color.red(c2), wave),
+                lerp(Color.green(c1), Color.green(c2), wave),
+                lerp(Color.blue(c1), Color.blue(c2), wave)
+            )
+            2 -> {
+                val k = 0.08f + 0.92f * wave
+                Color.rgb(
+                    (Color.red(c1) * k).toInt(),
+                    (Color.green(c1) * k).toInt(),
+                    (Color.blue(c1) * k).toInt()
+                )
+            }
+            3 -> Color.HSVToColor(floatArrayOf(phase * 360f, 1f, 1f))
+            else -> c1
+        }
+    }
+
     private fun lerp(a: Int, b: Int, k: Float): Int = (a + (b - a) * k).toInt().coerceIn(0, 255)
 }

@@ -51,4 +51,15 @@ object Prefs {
     /** 0 = follow system, 1 = light, 2 = dark. */
     fun theme(c: Context): Int = sp(c).getInt("theme", 0)
     fun setTheme(c: Context, v: Int) = sp(c).edit().putInt("theme", v).apply()
+
+    /** Master switch for per-app notification lighting. */
+    fun notifEnabled(c: Context): Boolean = sp(c).getBoolean("notif_on", true)
+    fun setNotifEnabled(c: Context, v: Boolean) = sp(c).edit().putBoolean("notif_on", v).apply()
+
+    /** Seconds the ring plays a notification effect. */
+    fun notifSeconds(c: Context): Int = sp(c).getInt("notif_sec", 5)
+    fun setNotifSeconds(c: Context, v: Int) = sp(c).edit().putInt("notif_sec", v).apply()
+
+    fun notifRulesJson(c: Context): String = sp(c).getString("notif_rules", "[]") ?: "[]"
+    fun setNotifRulesJson(c: Context, v: String) = sp(c).edit().putString("notif_rules", v).apply()
 }
