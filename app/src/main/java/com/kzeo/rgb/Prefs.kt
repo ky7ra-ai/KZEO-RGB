@@ -62,4 +62,12 @@ object Prefs {
 
     fun notifRulesJson(c: Context): String = sp(c).getString("notif_rules", "[]") ?: "[]"
     fun setNotifRulesJson(c: Context, v: String) = sp(c).edit().putString("notif_rules", v).apply()
+
+    /** Last few notification-light events, newest first (for troubleshooting). */
+    fun notifLog(c: Context): String = sp(c).getString("notif_log", "") ?: ""
+    fun addNotifLog(c: Context, line: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(java.util.Date())
+        val old = notifLog(c).split("\n").filter { it.isNotBlank() }.take(5)
+        sp(c).edit().putString("notif_log", (listOf("$t  $line") + old).joinToString("\n")).apply()
+    }
 }

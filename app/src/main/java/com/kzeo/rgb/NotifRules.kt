@@ -100,7 +100,6 @@ object NotifPlayer {
     @Synchronized
     fun play(ctx: Context, r: NotifRule, seconds: Int) {
         app = ctx.applicationContext
-        if (!LightsBinder.hasPermission()) return
         if (thread == null) {
             val t = HandlerThread("valight-notif")
             t.start()
@@ -113,6 +112,17 @@ object NotifPlayer {
         until = SystemClock.elapsedRealtime() + seconds * 1000L
         h.removeCallbacks(loop)
         h.post {
+            // After a cold start the Shizuku binder can arrive a moment late: wait for it.
+            var waited = 0
+            while (!LightsBinder.hasPermission() && waited < 8000) {
+                Thread.sleep(200)
+                waited += 200
+            }
+            if (!LightsBinder.hasPermission()) {
+                Prefs.addNotifLog(app, "Shizuku not ready, ring skipped")
+                rule = null
+                return@post
+            }
             if (fresh) {
                 restoreOff = !Prefs.ringOn(app)
                 if (restoreOff) LightsBinder.setMaster(app, true)

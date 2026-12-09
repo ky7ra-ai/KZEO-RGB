@@ -799,6 +799,24 @@ class MainActivity : Activity() {
         )
         root.addView(durCard, lp(-1, -2, top = 8))
 
+        section(root, t("Status", "Status"))
+        val logCard = LinearLayout(this)
+        logCard.orientation = LinearLayout.VERTICAL
+        logCard.background = glass(22)
+        logCard.setPadding(dp(16), dp(12), dp(16), dp(12))
+        val logText = Prefs.notifLog(this).ifBlank { t("No events yet", "Belum ada kejadian") }
+        logCard.addView(
+            tv(
+                (if (listenerEnabled()) t("Access: on", "Akses: aktif") else t("Access: off", "Akses: mati")) +
+                    "\n" + logText, 12f, ink
+            )
+        )
+        val rf = tv(t("Refresh", "Segarkan"), 13f, accent, true)
+        rf.setPadding(0, dp(10), 0, 0)
+        rf.setOnClickListener { buildNotifScreen() }
+        logCard.addView(rf)
+        root.addView(logCard)
+
         section(root, t("Apps", "Aplikasi"))
         val rules = NotifRules.all(this)
         if (rules.isEmpty()) {
