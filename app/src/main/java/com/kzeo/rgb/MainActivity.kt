@@ -852,6 +852,41 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+    /** Writes light-related system settings to Download/VALight/settings_dump.txt (no root needed). */
+    private fun dumpSettingsFile(): Boolean = try {
+        val re = Regex("(?i)light|lamp|led|strip|notif|rgb|halo|color|effect|breath|flash")
+        val sb = StringBuilder()
+        val uris = listOf(
+            "global" to Settings.Global.CONTENT_URI,
+            "system" to Settings.System.CONTENT_URI,
+            "secure" to Settings.Secure.CONTENT_URI
+        )
+        for ((label, uri) in uris) {
+            sb.append("== ").append(label).append('\n')
+            try {
+                contentResolver.query(uri, arrayOf("name", "value"), null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val n = c.getString(0) ?: continue
+                        if (re.containsMatchIn(n)) sb.append(n).append(" = ").append(c.getString(1)).append('\n')
+                    }
+                }
+            } catch (e: Throwable) {
+                sb.append("error: ").append(e.javaClass.simpleName).append('\n')
+            }
+        }
+        val cv = android.content.ContentValues()
+        cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "settings_dump.txt")
+        cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+        cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/VALight")
+        val u = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
+        if (u == null) false else {
+            contentResolver.openOutputStream(u)?.use { it.write(sb.toString().toByteArray()) }
+            true
+        }
+    } catch (e: Throwable) {
+        false
+    }
+
     private fun pickApp() {
         val pm = packageManager
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -1480,7 +1515,9 @@ class MainActivity : Activity() {
                         "for p in \$(pm path com.miui.cit | cut -d: -f2); do cp \$p \$D/cit_\$(basename \$p); done; " +
                         "ls -la \$D"
                     val out = LightsBinder.shellOut(script)
+                    val dumped = dumpSettingsFile()
                     ui.post {
+                        if (!dumped) toast(t("Settings dump failed", "Dump pengaturan gagal"))
                         toast(
                             if (out.contains("diag.txt")) t("Saved to Download/VALight", "Tersimpan di Download/VALight")
                             else t("Export failed", "Ekspor gagal")
