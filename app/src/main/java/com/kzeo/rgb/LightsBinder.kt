@@ -122,6 +122,33 @@ object LightsBinder {
         }
     }
 
+    /** Experimental: setCustomLight (code 4) on the camera style. Used to test for a second light zone. */
+    fun setCustom(color: Int, onMs: Int): Boolean {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            val b = obtain() ?: return false
+            data.writeInterfaceToken(DESCRIPTOR)
+            data.writeInt(color)
+            data.writeInt(0)
+            data.writeInt(onMs)
+            data.writeInt(0)
+            data.writeInt(0)
+            data.writeString("com.android.camera")
+            data.writeInt(12)
+            data.writeInt(0)
+            b.transact(4, data, reply, 0)
+            reply.readException()
+            true
+        } catch (t: Throwable) {
+            binder = null
+            false
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
     /** Master switch of the HyperOS ring light (Settings.Global): 0 = off, 2 = on. */
     fun setMaster(ctx: Context, on: Boolean): Boolean {
         val v = if (on) 2 else 0
