@@ -179,4 +179,21 @@ object LightsBinder {
     } catch (t: Throwable) {
         false
     }
+
+    /** Runs a shell script with Shizuku and returns its combined output (empty on failure). */
+    fun shellOut(script: String): String = try {
+        val m = Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java
+        )
+        m.isAccessible = true
+        val p = m.invoke(null, arrayOf("sh", "-c", script), null, null) as Process
+        val out = p.inputStream.bufferedReader().readText() + p.errorStream.bufferedReader().readText()
+        p.waitFor()
+        out
+    } catch (t: Throwable) {
+        "error: " + t.javaClass.simpleName + " " + (t.message ?: "")
+    }
 }

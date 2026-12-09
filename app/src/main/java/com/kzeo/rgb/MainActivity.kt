@@ -1088,44 +1088,35 @@ class MainActivity : Activity() {
         }
         root.addView(guideRow)
 
-        section(root, "Zone test (experiment)")
-        root.addView(
-            tv(t("Tap A, then B, and see which part of the ring lights up.",
-                "Ketuk A, lalu B, dan lihat bagian ring mana yang menyala."), 13f, mute)
+        section(root, "Diagnostics")
+        val diagRow = controlRow(
+            R.drawable.ic_sync, t("Export ring diagnostics", "Ekspor diagnostik ring"),
+            tv("Download/VALight", 12f, mute), chevron()
         )
-        val zrow = LinearLayout(this)
-        zrow.orientation = LinearLayout.HORIZONTAL
-        fun zbtn(label: String, bgc: Int, fg: Int, act: () -> Unit) {
-            val b = Button(this)
-            b.text = label
-            b.isAllCaps = false
-            b.setTextColor(fg)
-            b.background = pill(bgc, 22)
-            b.setOnClickListener {
-                io.execute {
-                    if (!LightsBinder.hasPermission()) {
-                        ui.post { toast(t("Grant Shizuku permission first", "Beri izin Shizuku dulu")) }
-                    } else {
-                        LightsBinder.setMaster(this, true)
-                        act()
+        diagRow.setOnClickListener {
+            io.execute {
+                if (!LightsBinder.hasPermission()) {
+                    ui.post { toast(t("Grant Shizuku permission first", "Beri izin Shizuku dulu")) }
+                } else {
+                    val script = "D=/sdcard/Download/VALight; mkdir -p \$D; " +
+                        "( echo '== packages'; pm list packages | grep -i -E 'cit|light|led|aging|factory'; " +
+                        "echo '== cit paths'; pm path com.miui.cit; " +
+                        "echo '== leds'; ls -la /sys/class/leds 2>&1; " +
+                        "echo '== props'; getprop | grep -i -E 'led|light|strip|rgb'; " +
+                        "echo '== settings'; settings list global | grep -i -E 'light|lamp|strip|led|rgb' ) > \$D/diag.txt 2>&1; " +
+                        "for p in \$(pm path com.miui.cit | cut -d: -f2); do cp \$p \$D/cit_\$(basename \$p); done; " +
+                        "ls -la \$D"
+                    val out = LightsBinder.shellOut(script)
+                    ui.post {
+                        toast(
+                            if (out.contains("diag.txt")) t("Saved to Download/VALight", "Tersimpan di Download/VALight")
+                            else t("Export failed", "Ekspor gagal")
+                        )
                     }
                 }
             }
-            val q = lp(0, dp(48), weight = 1f)
-            q.marginEnd = dp(8)
-            zrow.addView(b, q)
         }
-        zbtn("A red", Color.parseColor("#D71921"), Color.WHITE) {
-            LightsBinder.setColor(Color.rgb(255, 0, 0), packageName)
-        }
-        zbtn("B purple", Color.parseColor("#7B2FF7"), Color.WHITE) {
-            LightsBinder.setCustom(Color.rgb(160, 32, 240), 600000)
-        }
-        zbtn("Off", blueBg, ink) {
-            LightsBinder.setColor(0, packageName)
-            LightsBinder.setCustom(0, 100)
-        }
-        root.addView(zrow, lp(-1, -2, top = 10))
+        root.addView(diagRow)
 
         val ver = tv(versionName(), 12f, mute)
         ver.gravity = Gravity.CENTER
