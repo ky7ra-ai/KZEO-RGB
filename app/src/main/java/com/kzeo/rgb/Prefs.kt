@@ -23,6 +23,21 @@ object Prefs {
     fun tourDone(c: Context): Boolean = sp(c).getBoolean("tour_done", false)
     fun setTourDone(c: Context, v: Boolean) = sp(c).edit().putBoolean("tour_done", v).apply()
 
+    /** 0 = manual (one fixed color), 1 = auto (animated effect). */
+    fun mode(c: Context): Int = sp(c).getInt("mode", 0)
+    fun setMode(c: Context, v: Int) = sp(c).edit().putInt("mode", v).apply()
+
+    /** Auto effect: 0 = two colors, 1 = breathing, 2 = rainbow. */
+    fun effect(c: Context): Int = sp(c).getInt("effect", 0)
+    fun setEffect(c: Context, v: Int) = sp(c).edit().putInt("effect", v).apply()
+
+    /** Effect speed 1..10. */
+    fun speed(c: Context): Int = sp(c).getInt("speed", 5)
+    fun setSpeed(c: Context, v: Int) = sp(c).edit().putInt("speed", v).apply()
+
+    fun color2(c: Context): Int = sp(c).getInt("color2", Color.parseColor("#7B2FF7"))
+    fun setColor2(c: Context, v: Int) = sp(c).edit().putInt("color2", v).apply()
+
     /** "id" or "en". Defaults to the phone's language. */
     fun lang(c: Context): String {
         val saved = sp(c).getString("lang", null)

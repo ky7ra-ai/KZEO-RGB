@@ -682,8 +682,8 @@ class MainActivity : Activity() {
             "Use the big power button on the card, or the RGB ring switch under Controls.",
             "Pakai tombol power besar di kartu, atau saklar RGB ring di bagian Kontrol."),
         TourPage(R.drawable.ic_palette, "Pick your color", "Pilih warnamu",
-            "Drag the R, G and B sliders or tap a preset. The ring updates instantly.",
-            "Geser slider R, G, B atau ketuk warna preset. Ring langsung berubah."),
+            "Drag the R, G and B sliders or tap a preset. Switch Mode to Auto for two-color, breathing or rainbow effects.",
+            "Geser slider R, G, B atau ketuk warna preset. Ubah Mode ke Otomatis untuk efek 2 warna, napas, atau pelangi."),
         TourPage(R.drawable.ic_sync, "RGB always on", "RGB selalu nyala",
             "Keeps the ring lit in the background and after a reboot. Also turn off battery optimization so the system doesn't stop it.",
             "Menjaga ring tetap nyala di latar belakang dan setelah restart. Matikan juga optimasi baterai agar tidak dihentikan sistem."),
@@ -940,6 +940,83 @@ class MainActivity : Activity() {
         }
         colorCard.addView(dots, lp(-1, -2, top = 6, bottom = 4))
         root.addView(colorCard)
+
+        // Mode: manual (fixed color) or auto (animated effect)
+        section(root, t("Mode", "Mode"))
+        val modeCard = LinearLayout(this)
+        modeCard.orientation = LinearLayout.VERTICAL
+        modeCard.background = glass(22)
+        modeCard.setPadding(dp(16), dp(14), dp(16), dp(14))
+        val auto = Prefs.mode(this) == 1
+        modeCard.addView(
+            segmented(listOf(t("Manual", "Manual"), t("Auto", "Otomatis")), if (auto) 1 else 0) { i ->
+                Prefs.setMode(this, i)
+                rebuildHome()
+            }
+        )
+        if (auto) {
+            modeCard.addView(
+                tv(t("Effect", "Efek"), 13f, mute, true), lp(-2, -2, top = 14, bottom = 6)
+            )
+            modeCard.addView(
+                segmented(
+                    listOf(t("2 colors", "2 warna"), t("Breathe", "Napas"), t("Rainbow", "Pelangi")),
+                    Prefs.effect(this)
+                ) { i ->
+                    Prefs.setEffect(this, i)
+                    rebuildHome()
+                }
+            )
+            if (Prefs.effect(this) == 0) {
+                modeCard.addView(
+                    tv(t("Second color", "Warna kedua"), 13f, mute, true), lp(-2, -2, top = 14, bottom = 2)
+                )
+                val row2 = LinearLayout(this)
+                row2.orientation = LinearLayout.HORIZONTAL
+                val cur2 = Prefs.color2(this)
+                for (h in listOf("#E53935", "#FF7A00", "#FFD600", "#00E676", "#00E5FF", "#2979FF", "#7B2FF7", "#FFFFFF")) {
+                    val col = Color.parseColor(h)
+                    val wrap = FrameLayout(this)
+                    val dot = View(this)
+                    val d = circle(col)
+                    d.setStroke(dp(if (col == cur2) 3 else 1), if (col == cur2) accent else dotBorder)
+                    dot.background = d
+                    wrap.addView(dot, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
+                    wrap.setOnClickListener {
+                        Prefs.setColor2(this, col)
+                        rebuildHome()
+                    }
+                    row2.addView(wrap, LinearLayout.LayoutParams(0, dp(40), 1f))
+                }
+                modeCard.addView(row2)
+            }
+            modeCard.addView(
+                tv(t("Speed", "Kecepatan"), 13f, mute, true), lp(-2, -2, top = 14, bottom = 4)
+            )
+            val sp = SeekBar(this)
+            sp.max = 9
+            sp.progress = Prefs.speed(this) - 1
+            sp.progressTintList = ColorStateList.valueOf(accent)
+            sp.thumbTintList = ColorStateList.valueOf(accent)
+            sp.progressBackgroundTintList = ColorStateList.valueOf(seekBg)
+            sp.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, v: Int, fromUser: Boolean) {
+                    if (fromUser) Prefs.setSpeed(this@MainActivity, v + 1)
+                }
+
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+            modeCard.addView(sp, lp(-1, -2))
+            modeCard.addView(
+                tv(
+                    t("The first color above is used as color 1. The ring changes whole, not top or bottom.",
+                        "Warna di atas dipakai sebagai warna 1. Ring berubah seluruhnya, bukan atas atau bawah."),
+                    11f, mute
+                ), lp(-2, -2, top = 8)
+            )
+        }
+        root.addView(modeCard)
 
         // Controls
         section(root, t("Controls", "Kontrol"))
@@ -1274,6 +1351,13 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- actions
+
+    /** Rebuilds the Home tab but keeps the scroll position. */
+    private fun rebuildHome() {
+        val y = contentScroll.scrollY
+        fillContent()
+        contentScroll.post { contentScroll.scrollTo(0, y) }
+    }
 
     private fun setSliders(color: Int) {
         seekR.progress = Color.red(color)

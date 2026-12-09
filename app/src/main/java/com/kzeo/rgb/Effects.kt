@@ -1,0 +1,41 @@
+package com.kzeo.rgb
+
+import android.content.Context
+import android.graphics.Color
+
+/** Works out which color the whole ring should show at a given moment. */
+object Effects {
+    fun isAuto(c: Context): Boolean = Prefs.mode(c) == 1
+
+    /** Milliseconds between color updates: fast while animating, relaxed for a fixed color. */
+    fun intervalMs(c: Context): Long = if (isAuto(c)) 50L else 200L
+
+    fun colorAt(c: Context, nowMs: Long): Int {
+        val base = Prefs.color(c)
+        if (!isAuto(c)) return base
+        val period = 12000L / Prefs.speed(c).coerceIn(1, 10)
+        val phase = (nowMs % period).toFloat() / period
+        val wave = ((1.0 - Math.cos(2.0 * Math.PI * phase)) / 2.0).toFloat()
+        return when (Prefs.effect(c)) {
+            1 -> {
+                val k = 0.08f + 0.92f * wave
+                Color.rgb(
+                    (Color.red(base) * k).toInt(),
+                    (Color.green(base) * k).toInt(),
+                    (Color.blue(base) * k).toInt()
+                )
+            }
+            2 -> Color.HSVToColor(floatArrayOf(phase * 360f, 1f, 1f))
+            else -> {
+                val b = Prefs.color2(c)
+                Color.rgb(
+                    lerp(Color.red(base), Color.red(b), wave),
+                    lerp(Color.green(base), Color.green(b), wave),
+                    lerp(Color.blue(base), Color.blue(b), wave)
+                )
+            }
+        }
+    }
+
+    private fun lerp(a: Int, b: Int, k: Float): Int = (a + (b - a) * k).toInt().coerceIn(0, 255)
+}

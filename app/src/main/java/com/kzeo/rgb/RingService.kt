@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 
 /** Foreground service that keeps re-sending the chosen color so the ring stays lit. */
 class RingService : Service() {
@@ -17,8 +18,8 @@ class RingService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            LightsBinder.setColor(Prefs.color(this@RingService), packageName)
-            handler?.postDelayed(this, INTERVAL_MS)
+            LightsBinder.setColor(Effects.colorAt(this@RingService, SystemClock.elapsedRealtime()), packageName)
+            handler?.postDelayed(this, Effects.intervalMs(this@RingService))
         }
     }
 
