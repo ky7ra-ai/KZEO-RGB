@@ -727,7 +727,7 @@ class MainActivity : Activity() {
         back.setPadding(dp(8), dp(8), dp(8), dp(8))
         back.setOnClickListener { onBackPressed() }
         top.addView(back, LinearLayout.LayoutParams(dp(40), dp(40)))
-        top.addView(tv(t("Notification light", "Lampu notifikasi"), 24f, ink, true), lp(-2, -2).also { it.marginStart = dp(8) })
+        top.addView(tv(t("Notifications & music", "Notifikasi & musik"), 24f, ink, true), lp(-2, -2).also { it.marginStart = dp(8) })
         root.addView(top)
         root.addView(
             tv(
@@ -846,10 +846,158 @@ class MainActivity : Activity() {
         add.textSize = 16f
         add.setTextColor(Color.WHITE)
         add.background = pill(accent, 22)
-        add.setOnClickListener { pickApp() }
+        add.setOnClickListener {
+            pickApp { pkg ->
+                val existing = NotifRules.find(this, pkg)
+                editRule(
+                    existing ?: NotifRule(pkg, 0, Color.parseColor("#E53935"), Color.parseColor("#7B2FF7")),
+                    existing == null
+                )
+            }
+        }
         root.addView(add, lp(-1, dp(54), top = 16))
 
+        buildMusicSection(root)
+
         setContentView(scroll)
+    }
+
+    private fun musicKindName(k: Int): String = when (k) {
+        1 -> t("2 colors", "2 warna")
+        3 -> t("Rainbow", "Pelangi")
+        else -> t("Breathe", "Napas")
+    }
+
+    private fun buildMusicSection(root: LinearLayout) {
+        section(root, t("Music rhythm", "Ritme musik"))
+        root.addView(
+            tv(
+                t("While a chosen music app is playing, the ring follows the beat. Turn the Always-on light off on Home so the ring only lights for notifications and music.",
+                    "Saat aplikasi musik pilihanmu memutar lagu, ring mengikuti ritmenya. Matikan Lampu selalu menyala di Beranda agar ring hanya menyala untuk notifikasi dan musik."),
+                13f, mute
+            ), lp(-2, -2, bottom = 10)
+        )
+        val sw = newSwitch()
+        sw.isChecked = Prefs.musicOn(this)
+        sw.setOnCheckedChangeListener { _, v ->
+            Prefs.setMusicOn(this, v)
+            if (v && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+            }
+            LightNotifService.reeval()
+        }
+        root.addView(
+            controlRow(R.drawable.ic_palette, t("Music rhythm", "Ritme musik"),
+                tv(t("Follow the beat of your music", "Ikuti ritme musikmu"), 12f, mute), sw)
+        )
+        val styleRow = controlRow(
+            R.drawable.ic_sync, t("Rhythm style", "Gaya ritme"),
+            tv(musicKindName(Prefs.musicKind(this)), 12f, mute), chevron()
+        )
+        styleRow.setOnClickListener { editMusicStyle() }
+        root.addView(styleRow, lp(-1, -2, top = 8))
+
+        val apps = Prefs.musicApps(this)
+        if (apps.isEmpty()) {
+            root.addView(
+                tv(t("No music apps yet. Add the app you listen with.", "Belum ada aplikasi musik. Tambahkan aplikasi yang kamu pakai."), 13f, mute),
+                lp(-2, -2, top = 10)
+            )
+        }
+        for (pkg in apps) {
+            val icon = ImageView(this)
+            try {
+                icon.setImageDrawable(packageManager.getApplicationIcon(pkg))
+            } catch (e: Throwable) {
+                icon.setImageResource(R.drawable.ic_bolt)
+            }
+            val row = controlRow(R.drawable.ic_bolt, appLabel(pkg), tv(t("Tap to remove", "Ketuk untuk hapus"), 12f, mute), chevron())
+            row.removeViewAt(0)
+            row.addView(icon, 0, LinearLayout.LayoutParams(dp(40), dp(40)))
+            row.setOnClickListener {
+                Prefs.setMusicApps(this, Prefs.musicApps(this).filter { it != pkg })
+                LightNotifService.reeval()
+                buildNotifScreen()
+            }
+            root.addView(row, lp(-1, -2, top = 8))
+        }
+        val add = Button(this)
+        add.text = t("Add music app", "Tambah aplikasi musik")
+        add.isAllCaps = false
+        add.textSize = 16f
+        add.setTextColor(Color.WHITE)
+        add.background = pill(accent, 22)
+        add.setOnClickListener {
+            pickApp { pkg ->
+                val cur = Prefs.musicApps(this)
+                if (!cur.contains(pkg)) Prefs.setMusicApps(this, cur + pkg)
+                LightNotifService.reeval()
+                buildNotifScreen()
+            }
+        }
+        root.addView(add, lp(-1, dp(54), top = 16))
+    }
+
+    private fun editMusicStyle() {
+        var kind = Prefs.musicKind(this)
+        var c1 = Prefs.musicC1(this)
+        var c2 = Prefs.musicC2(this)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+
+        fun dots(current: Int, pick: (Int) -> Unit): LinearLayout {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            for (h in listOf("#E53935", "#FF7A00", "#FFD600", "#00E676", "#00E5FF", "#2979FF", "#7B2FF7", "#FFFFFF")) {
+                val col = Color.parseColor(h)
+                val wrap = FrameLayout(this)
+                val dot = View(this)
+                val d = circle(col)
+                d.setStroke(dp(if (col == current) 3 else 1), if (col == current) accent else dotBorder)
+                dot.background = d
+                wrap.addView(dot, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+                wrap.setOnClickListener { pick(col) }
+                row.addView(wrap, LinearLayout.LayoutParams(0, dp(38), 1f))
+            }
+            return row
+        }
+
+        fun fill() {
+            box.removeAllViews()
+            box.addView(tv(t("Rhythm style", "Gaya ritme"), 16f, ink, true))
+            box.addView(
+                segmented(listOf(musicKindName(1), musicKindName(2), musicKindName(3)), kind - 1) { i ->
+                    kind = i + 1
+                    fill()
+                }, lp(-1, -2, top = 12)
+            )
+            if (kind != 3) {
+                box.addView(
+                    tv(if (kind == 1) t("Color 1 (quiet)", "Warna 1 (pelan)") else t("Color", "Warna"), 12f, mute, true),
+                    lp(-2, -2, top = 12)
+                )
+                box.addView(dots(c1) { c1 = it; fill() })
+            }
+            if (kind == 1) {
+                box.addView(tv(t("Color 2 (loud)", "Warna 2 (keras)"), 12f, mute, true), lp(-2, -2, top = 8))
+                box.addView(dots(c2) { c2 = it; fill() })
+            }
+        }
+        fill()
+
+        val style = if (dark) android.R.style.Theme_Material_Dialog_Alert
+        else android.R.style.Theme_Material_Light_Dialog_Alert
+        AlertDialog.Builder(this, style)
+            .setView(ScrollView(this).also { it.addView(box) })
+            .setPositiveButton(t("Save", "Simpan")) { _, _ ->
+                Prefs.setMusicKind(this, kind)
+                Prefs.setMusicC1(this, c1)
+                Prefs.setMusicC2(this, c2)
+                buildNotifScreen()
+            }
+            .setNegativeButton(t("Cancel", "Batal"), null)
+            .show()
     }
 
     /** Writes light-related system settings to Download/VALight/settings_dump.txt (no root needed). */
@@ -887,7 +1035,7 @@ class MainActivity : Activity() {
         false
     }
 
-    private fun pickApp() {
+    private fun pickApp(onPick: (String) -> Unit) {
         val pm = packageManager
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = pm.queryIntentActivities(main, 0)
@@ -899,10 +1047,7 @@ class MainActivity : Activity() {
         else android.R.style.Theme_Material_Light_Dialog_Alert
         AlertDialog.Builder(this, style)
             .setTitle(t("Choose an app", "Pilih aplikasi"))
-            .setItems(apps.map { it.second }.toTypedArray()) { _, i ->
-                val existing = NotifRules.find(this, apps[i].first)
-                editRule(existing ?: NotifRule(apps[i].first, 0, Color.parseColor("#E53935"), Color.parseColor("#7B2FF7")), existing == null)
-            }
+            .setItems(apps.map { it.second }.toTypedArray()) { _, i -> onPick(apps[i].first) }
             .setNegativeButton(t("Cancel", "Batal"), null)
             .show()
     }
@@ -998,9 +1143,12 @@ class MainActivity : Activity() {
         TourPage(R.drawable.ic_bolt, "Shizuku is required", "Butuh Shizuku",
             "VALight talks to the ring through Shizuku. Install Shizuku, start it, then tap \"Grant Shizuku permission\" on the Home tab.",
             "VALight mengontrol ring lewat Shizuku. Pasang Shizuku, jalankan, lalu ketuk \"Beri izin Shizuku\" di tab Beranda."),
-        TourPage(R.drawable.ic_power, "Ring on / off", "Ring nyala / mati",
-            "Use the big power button on the card, or the RGB ring switch under Controls.",
-            "Pakai tombol power besar di kartu, atau saklar RGB ring di bagian Kontrol."),
+        TourPage(R.drawable.ic_power, "Always-on light", "Lampu selalu menyala",
+            "Switch it on to keep the ring lit. Leave it off and the ring stays dark, lighting up only for notifications and music.",
+            "Nyalakan agar ring terus menyala. Kalau dimatikan, ring gelap dan hanya menyala untuk notifikasi dan musik."),
+        TourPage(R.drawable.ic_bolt, "Notifications & music", "Notifikasi & musik",
+            "Open Notifications & music from Home. Pick apps like WhatsApp and choose 1 color, 2 colors, breathe or rainbow. Add a music app so the ring follows the beat.",
+            "Buka Notifikasi & musik dari Beranda. Pilih aplikasi seperti WhatsApp dan atur 1 warna, 2 warna, napas, atau pelangi. Tambah aplikasi musik agar ring mengikuti ritme."),
         TourPage(R.drawable.ic_palette, "Pick your color", "Pilih warnamu",
             "Drag the R, G and B sliders or tap a preset. Switch Mode to Auto for two-color, breathing or rainbow effects.",
             "Geser slider R, G, B atau ketuk warna preset. Ubah Mode ke Otomatis untuk efek 2 warna, napas, atau pelangi."),
@@ -1354,8 +1502,8 @@ class MainActivity : Activity() {
         ringSwitch.setOnCheckedChangeListener { _, checked -> if (!guard) onRingToggled(checked) }
         root.addView(
             controlRow(
-                R.drawable.ic_power, "RGB ring",
-                tv(t("Turn the ring light on or off", "Nyalakan atau matikan lampu ring"), 12f, mute),
+                R.drawable.ic_power, t("Always-on light", "Lampu selalu menyala"),
+                tv(t("Off: the ring lights only for notifications and music", "Mati: ring hanya menyala untuk notifikasi dan musik"), 12f, mute),
                 ringSwitch
             ),
             lp(-1, -2, bottom = 10)
@@ -1365,12 +1513,22 @@ class MainActivity : Activity() {
         alwaysSwitch.setOnCheckedChangeListener { _, checked -> if (!guard) onAlwaysToggled(checked) }
         root.addView(
             controlRow(
-                R.drawable.ic_sync, t("RGB always on", "RGB selalu nyala"),
-                tv(t("Restarts after reboot (Shizuku)", "Nyala lagi setelah restart (Shizuku)"), 12f, mute),
+                R.drawable.ic_sync, t("Start after reboot", "Nyala setelah restart"),
+                tv(t("Keeps the always-on light after a restart (Shizuku)", "Lampu selalu menyala tetap aktif setelah restart (Shizuku)"), 12f, mute),
                 alwaysSwitch
             ),
             lp(-1, -2, bottom = 10)
         )
+
+        val nmRow = controlRow(
+            R.drawable.ic_bolt, t("Notifications & music", "Notifikasi & musik"),
+            tv(t("Per-app light and music rhythm", "Lampu per aplikasi dan ritme musik"), 12f, mute), chevron()
+        )
+        nmRow.setOnClickListener {
+            screen = 1
+            render()
+        }
+        root.addView(nmRow, lp(-1, -2, bottom = 10))
 
         batterySub = tv("", 12f, mute)
         val batteryRow = controlRow(
@@ -1476,8 +1634,8 @@ class MainActivity : Activity() {
 
         section(root, t("Notifications", "Notifikasi"))
         val nRow = controlRow(
-            R.drawable.ic_bolt, t("Notification light", "Lampu notifikasi"),
-            tv(t("Light the ring per app", "Nyalakan ring per aplikasi"), 12f, mute), chevron()
+            R.drawable.ic_bolt, t("Notifications & music", "Notifikasi & musik"),
+            tv(t("Light the ring per app, and follow music", "Lampu ring per aplikasi dan ikuti musik"), 12f, mute), chevron()
         )
         nRow.setOnClickListener {
             screen = 1

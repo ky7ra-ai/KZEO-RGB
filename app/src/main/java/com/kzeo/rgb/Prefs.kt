@@ -70,4 +70,30 @@ object Prefs {
         val old = notifLog(c).split("\n").filter { it.isNotBlank() }.take(5)
         sp(c).edit().putString("notif_log", (listOf("$t  $line") + old).joinToString("\n")).apply()
     }
+
+    /** Music rhythm: master switch, style (1 = two colors, 2 = breathe, 3 = rainbow), colors and chosen apps. */
+    fun musicOn(c: Context): Boolean = sp(c).getBoolean("music_on", false)
+    fun setMusicOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("music_on", v).apply()
+
+    fun musicKind(c: Context): Int = sp(c).getInt("music_kind", 2)
+    fun setMusicKind(c: Context, v: Int) = sp(c).edit().putInt("music_kind", v).apply()
+
+    fun musicC1(c: Context): Int = sp(c).getInt("music_c1", Color.parseColor("#E53935"))
+    fun setMusicC1(c: Context, v: Int) = sp(c).edit().putInt("music_c1", v).apply()
+
+    fun musicC2(c: Context): Int = sp(c).getInt("music_c2", Color.parseColor("#7B2FF7"))
+    fun setMusicC2(c: Context, v: Int) = sp(c).edit().putInt("music_c2", v).apply()
+
+    fun musicApps(c: Context): List<String> {
+        val out = ArrayList<String>()
+        try {
+            val a = org.json.JSONArray(sp(c).getString("music_apps", "[]") ?: "[]")
+            for (i in 0 until a.length()) out.add(a.getString(i))
+        } catch (e: Throwable) {
+        }
+        return out
+    }
+
+    fun setMusicApps(c: Context, list: List<String>) =
+        sp(c).edit().putString("music_apps", org.json.JSONArray(list).toString()).apply()
 }

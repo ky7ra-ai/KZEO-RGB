@@ -18,7 +18,7 @@ class RingService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            if (!NotifPlayer.active()) LightsBinder.setColor(Effects.colorAt(this@RingService, SystemClock.elapsedRealtime()), packageName)
+            if (!NotifPlayer.active() && !MusicPlayer.active()) LightsBinder.setColor(Effects.colorAt(this@RingService, SystemClock.elapsedRealtime()), packageName)
             handler?.postDelayed(this, Effects.intervalMs(this@RingService))
         }
     }

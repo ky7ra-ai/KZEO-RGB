@@ -86,7 +86,7 @@ object NotifPlayer {
             val now = SystemClock.elapsedRealtime()
             if (r == null || now >= until) {
                 rule = null
-                if (restoreOff) {
+                if (restoreOff && !MusicPlayer.active()) {
                     LightsBinder.setColor(0, app.packageName)
                     LightsBinder.setMaster(app, false)
                 }

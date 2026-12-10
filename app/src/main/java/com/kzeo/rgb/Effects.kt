@@ -60,5 +60,29 @@ object Effects {
         }
     }
 
+    /** Color for the music rhythm. level is 0..1 (how loud the beat is right now). */
+    fun renderMusic(kind: Int, c1: Int, c2: Int, level: Float, nowMs: Long): Int {
+        val lv = level.coerceIn(0f, 1f)
+        return when (kind) {
+            1 -> Color.rgb(
+                lerp(Color.red(c1), Color.red(c2), lv),
+                lerp(Color.green(c1), Color.green(c2), lv),
+                lerp(Color.blue(c1), Color.blue(c2), lv)
+            )
+            3 -> {
+                val hue = (((nowMs % 6000L).toFloat() / 6000f) * 360f + lv * 40f) % 360f
+                Color.HSVToColor(floatArrayOf(hue, 1f, 0.35f + 0.65f * lv))
+            }
+            else -> {
+                val k = 0.08f + 0.92f * lv
+                Color.rgb(
+                    (Color.red(c1) * k).toInt(),
+                    (Color.green(c1) * k).toInt(),
+                    (Color.blue(c1) * k).toInt()
+                )
+            }
+        }
+    }
+
     private fun lerp(a: Int, b: Int, k: Float): Int = (a + (b - a) * k).toInt().coerceIn(0, 255)
 }
