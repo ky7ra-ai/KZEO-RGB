@@ -78,7 +78,7 @@ object MusicPlayer {
                 playing = false
                 return@post
             }
-            restoreOff = !Prefs.ringOn(app)
+            restoreOff = !Prefs.alwaysOn(app)
             if (restoreOff) LightsBinder.setMaster(app, true)
             startViz()
             Prefs.addNotifLog(app, "music: playing (" + (if (useSim) "simulated beat" else "audio levels") + ")")

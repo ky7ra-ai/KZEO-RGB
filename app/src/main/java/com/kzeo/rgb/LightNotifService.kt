@@ -41,7 +41,7 @@ class LightNotifService : NotificationListenerService() {
     /** Starts or stops the music rhythm depending on whether a chosen app is playing. */
     fun evalMusic() {
         try {
-            if (!Prefs.musicOn(this)) {
+            if (!Prefs.musicOn(this) || !Prefs.ringOn(this)) {
                 MusicPlayer.stop()
                 return
             }
@@ -102,6 +102,10 @@ class LightNotifService : NotificationListenerService() {
             val pkg = s.packageName
             if (pkg == packageName) return
             val rule = NotifRules.find(this, pkg) ?: return
+            if (!Prefs.ringOn(this)) {
+                Prefs.addNotifLog(this, "$pkg: skipped (RGB ring is off)")
+                return
+            }
             if (!Prefs.notifEnabled(this)) {
                 Prefs.addNotifLog(this, "$pkg: skipped (master switch off)")
                 return

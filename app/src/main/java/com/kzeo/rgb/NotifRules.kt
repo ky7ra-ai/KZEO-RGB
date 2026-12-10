@@ -124,7 +124,7 @@ object NotifPlayer {
                 return@post
             }
             if (fresh) {
-                restoreOff = !Prefs.ringOn(app)
+                restoreOff = !Prefs.alwaysOn(app)
                 if (restoreOff) LightsBinder.setMaster(app, true)
             }
             loop.run()

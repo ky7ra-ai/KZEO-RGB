@@ -872,8 +872,8 @@ class MainActivity : Activity() {
         section(root, t("Music rhythm", "Ritme musik"))
         root.addView(
             tv(
-                t("While a chosen music app is playing, the ring follows the beat. Turn the Always-on light off on Home so the ring only lights for notifications and music.",
-                    "Saat aplikasi musik pilihanmu memutar lagu, ring mengikuti ritmenya. Matikan Lampu selalu menyala di Beranda agar ring hanya menyala untuk notifikasi dan musik."),
+                t("While a chosen music app is playing, the ring follows the beat. Turn Always on off on Home so the ring only lights for notifications and music.",
+                    "Saat aplikasi musik pilihanmu memutar lagu, ring mengikuti ritmenya. Matikan Selalu menyala di Beranda agar ring hanya menyala untuk notifikasi dan musik."),
                 13f, mute
             ), lp(-2, -2, bottom = 10)
         )
@@ -1143,9 +1143,9 @@ class MainActivity : Activity() {
         TourPage(R.drawable.ic_bolt, "Shizuku is required", "Butuh Shizuku",
             "VALight talks to the ring through Shizuku. Install Shizuku, start it, then tap \"Grant Shizuku permission\" on the Home tab.",
             "VALight mengontrol ring lewat Shizuku. Pasang Shizuku, jalankan, lalu ketuk \"Beri izin Shizuku\" di tab Beranda."),
-        TourPage(R.drawable.ic_power, "Always-on light", "Lampu selalu menyala",
-            "Switch it on to keep the ring lit. Leave it off and the ring stays dark, lighting up only for notifications and music.",
-            "Nyalakan agar ring terus menyala. Kalau dimatikan, ring gelap dan hanya menyala untuk notifikasi dan musik."),
+        TourPage(R.drawable.ic_power, "Ring and Always on", "Ring dan Selalu menyala",
+            "RGB ring is the master switch. Always on keeps the ring lit; leave it off and the ring stays dark, lighting up only for notifications and music.",
+            "RGB ring adalah saklar utama. Selalu menyala membuat ring terus nyala; kalau dimatikan, ring gelap dan hanya menyala untuk notifikasi dan musik."),
         TourPage(R.drawable.ic_bolt, "Notifications & music", "Notifikasi & musik",
             "Open Notifications & music from Home. Pick apps like WhatsApp and choose 1 color, 2 colors, breathe or rainbow. Add a music app so the ring follows the beat.",
             "Buka Notifikasi & musik dari Beranda. Pilih aplikasi seperti WhatsApp dan atur 1 warna, 2 warna, napas, atau pelangi. Tambah aplikasi musik agar ring mengikuti ritme."),
@@ -1502,8 +1502,8 @@ class MainActivity : Activity() {
         ringSwitch.setOnCheckedChangeListener { _, checked -> if (!guard) onRingToggled(checked) }
         root.addView(
             controlRow(
-                R.drawable.ic_power, t("Always-on light", "Lampu selalu menyala"),
-                tv(t("Off: the ring lights only for notifications and music", "Mati: ring hanya menyala untuk notifikasi dan musik"), 12f, mute),
+                R.drawable.ic_power, "RGB ring",
+                tv(t("Master switch: needed for notifications and music", "Saklar utama: dibutuhkan untuk notifikasi dan musik"), 12f, mute),
                 ringSwitch
             ),
             lp(-1, -2, bottom = 10)
@@ -1513,8 +1513,8 @@ class MainActivity : Activity() {
         alwaysSwitch.setOnCheckedChangeListener { _, checked -> if (!guard) onAlwaysToggled(checked) }
         root.addView(
             controlRow(
-                R.drawable.ic_sync, t("Start after reboot", "Nyala setelah restart"),
-                tv(t("Keeps the always-on light after a restart (Shizuku)", "Lampu selalu menyala tetap aktif setelah restart (Shizuku)"), 12f, mute),
+                R.drawable.ic_sync, t("Always on", "Selalu menyala"),
+                tv(t("Off: ring stays dark and lights only for notifications and music", "Mati: ring gelap dan hanya menyala untuk notifikasi dan musik"), 12f, mute),
                 alwaysSwitch
             ),
             lp(-1, -2, bottom = 10)
@@ -1892,16 +1892,22 @@ class MainActivity : Activity() {
         }
         Prefs.setRingOn(this, on)
         if (on) {
-            io.execute { LightsBinder.setMaster(this, true) }
-            startRing()
+            if (Prefs.alwaysOn(this)) {
+                io.execute { LightsBinder.setMaster(this, true) }
+                startRing()
+            }
+            LightNotifService.reeval()
         } else {
             Prefs.setAlwaysOn(this, false)
             setSwitch(alwaysSwitch, false)
             stopService(Intent(this, RingService::class.java))
+            LightNotifService.reeval()
             io.execute {
                 Thread.sleep(350)
-                LightsBinder.setColor(0, packageName)
-                LightsBinder.setMaster(this, false)
+                if (!NotifPlayer.active() && !MusicPlayer.active()) {
+                    LightsBinder.setColor(0, packageName)
+                    LightsBinder.setMaster(this, false)
+                }
             }
         }
         updateStats()
@@ -1917,12 +1923,20 @@ class MainActivity : Activity() {
             if (!Prefs.ringOn(this)) {
                 Prefs.setRingOn(this, true)
                 setSwitch(ringSwitch, true)
-                io.execute { LightsBinder.setMaster(this, true) }
-                startRing()
-                updateStats()
             }
+            io.execute { LightsBinder.setMaster(this, true) }
+            startRing()
+            updateStats()
         } else {
             Prefs.setAlwaysOn(this, false)
+            stopService(Intent(this, RingService::class.java))
+            io.execute {
+                Thread.sleep(350)
+                if (!NotifPlayer.active() && !MusicPlayer.active()) {
+                    LightsBinder.setColor(0, packageName)
+                    LightsBinder.setMaster(this, false)
+                }
+            }
         }
     }
 
